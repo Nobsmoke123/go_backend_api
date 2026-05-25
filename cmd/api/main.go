@@ -1,6 +1,17 @@
 package main
 
 import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Nobsmoke123/go-backend-api/internals/config"
 	"github.com/Nobsmoke123/go-backend-api/internals/database"
 	"github.com/Nobsmoke123/go-backend-api/internals/handlers"
 	"github.com/Nobsmoke123/go-backend-api/internals/repositories"
@@ -11,6 +22,8 @@ import (
 
 func main() {
 	router := gin.Default()
+
+	config := config.LoadConfig()
 
 	db, err := database.NewPostgresConnection()
 
@@ -30,5 +43,62 @@ func main() {
 	// Register the routes and pass the handler instance to it as well as the router.
 	routes.RegisterRoutes(router, projectHandler)
 
-	router.Run(":8000")
+	// router.Run(config.Port)
+
+	server := &http.Server{
+		Addr: ":"+config.Port,
+		Handler: router,
+		ReadTimeout: 5 * time.Second, // Limits the time allowed to read request
+		WriteTimeout: 10 * time.Second, // Limits response write durations to 10 * time.Second
+		IdleTimeout: 120 * time.Second, // Keep-alive connections to prevent connection exhaustion prevention and also for resource management
+		ReadHeaderTimeout: 2 * time.Second,
+	}
+
+	// start goroutine
+	go func(){
+		fmt.Printf("Server running on port %s\n", config.Port)
+
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Server error: %v\n", err)
+		}
+	}() 
+
+	gracefulShutdown(server, db)
+}
+
+func gracefulShutdown(server *http.Server, db *sql.DB){
+
+	quit := make(chan os.Signal, 1)
+
+	// These are operating system shutdown signals. examples includes Ctrl+C, Docker stop, Kubernetes pod termination.
+	signal.Notify(
+		quit,
+		syscall.SIGINT,
+		syscall.SIGTERM,
+	)
+
+	<-quit //receiving or awaiting signal to shutdown server. This blocks execution at this point until an interrupt signal is sent by the OS.
+
+	log.Println("Shutting down server...")
+
+	// Prevents shutdown from hanging forever. If shutdown exceeds timeout, force termination occurs.
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		10 * time.Second,
+	)
+
+	defer cancel()
+
+	// server.Shutdown() stops accepting new requests, and waits for active requests to finish.
+	if err := server.Shutdown(ctx); err != nil {
+		log.Fatal("Server forced to shutdown.", err)
+	}
+	
+
+	if err := db.Close(); err != nil {
+		log.Printf("Failed to close database: %v\n", err)
+	}
+	fmt.Println("Database closed successfully.")
+
+	log.Println("Server exited cleanly.")
 }
