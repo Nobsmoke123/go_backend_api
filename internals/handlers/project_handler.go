@@ -19,7 +19,16 @@ func NewProjectHandler(service *services.ProjectService) *ProjectHandler {
 }
 
 func (h *ProjectHandler) GetProjects(c *gin.Context) {
-	projects := h.service.GetProjects()
+	projects, err := h.service.GetProjects(c.Request.Context())
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Failed to fetch projects.",
+			"stack": err.Error(),
+		})
+		return
+	}
+
 	c.JSON(http.StatusOK, projects)
 }
 
@@ -27,11 +36,21 @@ func (h *ProjectHandler) CreateProject(c *gin.Context) {
 	var request models.CreateProjectRequest
 
 	if err := c.ShouldBindJSON(&request); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error(),
+		})
 		return
 	}
 
-	project := h.service.CreateProject(request)
+	project, err := h.service.CreateProject(c.Request.Context(),request)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Failed to create project.",
+			"stack": err.Error(),
+		})
+		return
+	}
 
 	c.JSON(http.StatusCreated, project)
 }

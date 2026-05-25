@@ -1,6 +1,8 @@
 package services
 
 import (
+	"context"
+
 	"github.com/Nobsmoke123/go-backend-api/internals/models"
 	"github.com/Nobsmoke123/go-backend-api/internals/repositories"
 )
@@ -15,16 +17,16 @@ func NewProjectService(repository repositories.ProjectRepository) *ProjectServic
 	}
 }
 
-func (s *ProjectService) GetProjects() []models.Project {
-	return s.repository.GetAll()
+func (s *ProjectService) GetProjects(ctx context.Context) ([]models.Project, error) {
+	return s.repository.GetAll(ctx)
 }
 
-func (s *ProjectService) CreateProject(request models.CreateProjectRequest) models.Project {
+func (s *ProjectService) CreateProject(ctx context.Context, request models.CreateProjectRequest) (models.Project, error) {
 	project := models.Project{
 		Name:        request.Name,
 		Description: request.Description,
 		TechStack:   request.TechStack,
 	}
 
-	return s.repository.Create(project)
+	return s.repository.Create(ctx, project)
 }

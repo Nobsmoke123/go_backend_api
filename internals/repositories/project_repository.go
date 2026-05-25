@@ -1,6 +1,15 @@
 package repositories
 
-import "github.com/Nobsmoke123/go-backend-api/internals/models"
+import (
+	"context"
+
+	"github.com/Nobsmoke123/go-backend-api/internals/models"
+)
+
+type ProjectRepository interface {
+	GetAll(ctx context.Context) ([]models.Project, error)
+	Create(ctx context.Context, project models.Project) (models.Project, error)
+}
 
 type InMemoryProjectRepository struct {
 	projects []models.Project
@@ -24,17 +33,12 @@ func NewInMemoryProjectRepository() *InMemoryProjectRepository {
 	}
 }
 
-func (r *InMemoryProjectRepository) GetAll() []models.Project {
-	return r.projects
+func (r *InMemoryProjectRepository) GetAll(ctx context.Context) ([]models.Project, error) {
+	return r.projects, nil
 }
 
-func (r *InMemoryProjectRepository) Create(project models.Project) models.Project {
+func (r *InMemoryProjectRepository) Create(ctx context.Context, project models.Project) (models.Project, error) {
 	project.ID = len(r.projects) + 1
 	r.projects = append(r.projects, project)
-	return project
-}
-
-type ProjectRepository interface {
-	GetAll() []models.Project
-	Create(project models.Project) models.Project
+	return project, nil
 }
