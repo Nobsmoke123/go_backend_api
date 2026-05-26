@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Nobsmoke123/go-backend-api/internals/auth"
 	"github.com/Nobsmoke123/go-backend-api/internals/models"
 	"github.com/Nobsmoke123/go-backend-api/internals/repositories"
 	"github.com/golang-jwt/jwt/v5"
@@ -77,13 +78,22 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (s
 		return "", errors.New("Invalid credentials")
 	}
 
+	claims := auth.JWTClaims{
+		UserID: user.ID,
+		Email: user.Email,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(
+				time.Now().Add(24 * time.Hour),
+			),
+			IssuedAt: jwt.NewNumericDate(
+				time.Now(),
+			),
+		},
+	}
+
 	token := jwt.NewWithClaims(
 		jwt.SigningMethodHS256,
-		jwt.MapClaims{
-			"user_id": user.ID,
-			"email":   user.Email,
-			"exp":     time.Now().Add(time.Hour * 3).Unix(),
-		},
+		claims,
 	)
 
 	tokenString, err := token.SignedString([]byte(s.jwtSecret))

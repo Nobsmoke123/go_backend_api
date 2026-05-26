@@ -18,10 +18,13 @@ func NewPostgreProjectRepository(db *sql.DB) *PostgresProjectRepisotory {
 	}
 }
 
-func (r *PostgresProjectRepisotory) GetAll(ctx context.Context) ([]models.Project, error) {
-	query := `SELECT id, name, description, tech_stack FROM projects`
+func (r *PostgresProjectRepisotory) GetAll(
+	ctx context.Context,
+	userId int,
+) ([]models.Project, error) {
+	query := `SELECT id, name, description, tech_stack FROM projects WHERE user_id=$1`
 
-	rows, err := r.db.QueryContext(ctx, query)
+	rows, err := r.db.QueryContext(ctx, query, userId)
 
 	if err != nil {
 		return nil, err
@@ -51,8 +54,12 @@ func (r *PostgresProjectRepisotory) GetAll(ctx context.Context) ([]models.Projec
 	return projects, nil
 }
 
-func (r *PostgresProjectRepisotory) Create(ctx context.Context, project models.Project) (models.Project, error) {
-	query := `INSERT INTO projects (name, description, tech_stack) VALUES($1, $2, $3) RETURNING id`
+func (r *PostgresProjectRepisotory) Create(
+	ctx context.Context,
+	userId int,
+	project models.Project,
+) (models.Project, error) {
+	query := `INSERT INTO projects (name, description, tech_stack, user_id) VALUES($1, $2, $3, $4) RETURNING id`
 
 	err := r.db.QueryRowContext(
 		ctx,
@@ -60,6 +67,7 @@ func (r *PostgresProjectRepisotory) Create(ctx context.Context, project models.P
 		project.Name,
 		project.Description,
 		pq.Array(project.TechStack),
+		userId,
 	).Scan(&project.ID)
 
 	if err != nil {

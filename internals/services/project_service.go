@@ -17,16 +17,24 @@ func NewProjectService(repository repositories.ProjectRepository) *ProjectServic
 	}
 }
 
-func (s *ProjectService) GetProjects(ctx context.Context) ([]models.Project, error) {
-	return s.repository.GetAll(ctx)
+func (s *ProjectService) GetProjects(
+	ctx context.Context,
+	userId int,
+) ([]models.Project, error) {
+	return s.repository.GetAll(ctx, userId)
 }
 
-func (s *ProjectService) CreateProject(ctx context.Context, request models.CreateProjectRequest) (models.Project, error) {
+func (s *ProjectService) CreateProject(
+	ctx context.Context,
+	userId int,
+	request models.CreateProjectRequest,
+) (models.Project, error) {
 	project := models.Project{
 		Name:        request.Name,
 		Description: request.Description,
 		TechStack:   request.TechStack,
+		UserId:      userId,
 	}
 
-	return s.repository.Create(ctx, project)
+	return s.repository.Create(ctx, userId, project)
 }

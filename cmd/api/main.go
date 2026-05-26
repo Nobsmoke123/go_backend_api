@@ -53,7 +53,7 @@ func main() {
 	authHandler := handlers.NewAuthHandler(authService)
 
 	// Register the routes and pass the handler instance to it as well as the router.
-	routes.RegisterRoutes(router, projectHandler, authHandler)
+	routes.RegisterRoutes(router, projectHandler, authHandler, config)
 
 	// router.Run(config.Port)
 

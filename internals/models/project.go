@@ -5,6 +5,7 @@ type Project struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	TechStack   []string `json:"tech_stack"`
+	UserId      int      `json:"user_id"`
 }
 
 type CreateProjectRequest struct {
