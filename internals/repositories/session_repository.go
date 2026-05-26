@@ -8,19 +8,19 @@ import (
 type SessionRepository interface {
 	StoreRefreshToken(
 		ctx context.Context,
-		userID int,
+		sessionID string,
 		token string,
 		expiration time.Duration,
 	) error
 
 	ValidateRefreshToken(
 		ctx context.Context,
-		userID int,
+		sessionID string,
 		token string,
 	) (bool, error)
 
 	DeleteRefreshToken(
 		ctx context.Context,
-		userID int,
+		sessionID string,
 	) error
 }

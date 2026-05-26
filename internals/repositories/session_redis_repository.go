@@ -20,11 +20,11 @@ func NewRedisSessionRepository(client *redis.Client) *RedisSessionRepository {
 
 func (r *RedisSessionRepository) StoreRefreshToken(
 	ctx context.Context,
-	userID int,
+	sessionID string,
 	token string,
 	expiration time.Duration,
 ) error {
-	key := fmt.Sprintf("refresh_token:%d", userID)
+	key := fmt.Sprintf("refresh_token:%s", sessionID)
 
 	return r.client.Set(
 		ctx,
@@ -36,10 +36,10 @@ func (r *RedisSessionRepository) StoreRefreshToken(
 
 func (r *RedisSessionRepository) ValidateRefreshToken(
 	ctx context.Context,
-	userID int,
+	sessionID string,
 	token string,
 ) (bool, error) {
-	key := fmt.Sprintf("refresh_token:%d", userID)
+	key := fmt.Sprintf("refresh_token:%s", sessionID)
 
 	storedToken, err := r.client.Get(ctx, key).Result()
 
@@ -56,9 +56,9 @@ func (r *RedisSessionRepository) ValidateRefreshToken(
 
 func (r *RedisSessionRepository) DeleteRefreshToken(
 	ctx context.Context,
-	userID int,
+	sessionID string,
 ) error {
-	key := fmt.Sprintf("refresh_token:%d", userID)
+	key := fmt.Sprintf("refresh_token:%s", sessionID)
 
 	return r.client.Del(ctx, key).Err()
 }

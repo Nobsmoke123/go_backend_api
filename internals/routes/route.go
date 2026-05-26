@@ -20,6 +20,7 @@ func RegisterRoutes(
 
 		auth.POST("/login", authHandler.Login)
 		auth.POST("/register", authHandler.Register)
+		auth.POST("/refresh", authHandler.RefreshToken)
 
 		protected := v1.Group("/")
 		protected.Use(middleware.AuthMiddleware(config))

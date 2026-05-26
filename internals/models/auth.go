@@ -2,7 +2,7 @@ package models
 
 type AuthResponse struct {
 	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token,omitempty"`
+	RefreshToken string `json:"refresh_token,omitempty"` // omitempty omit field if empty.
 }
 
 type RefreshTokenRequest struct {

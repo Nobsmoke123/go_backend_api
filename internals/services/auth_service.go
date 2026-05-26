@@ -9,13 +9,13 @@ import (
 	"github.com/Nobsmoke123/go-backend-api/internals/models"
 	"github.com/Nobsmoke123/go-backend-api/internals/repositories"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
 
-
 type AuthService struct {
 	userRepository repositories.UserRepository
-	redis repositories.SessionRepository
+	redis          repositories.SessionRepository
 	jwtSecret      string
 }
 
@@ -26,7 +26,7 @@ func NewAuthService(
 ) *AuthService {
 	return &AuthService{
 		userRepository: userRepository,
-		redis: redis,
+		redis:          redis,
 		jwtSecret:      jwtSecret,
 	}
 }
@@ -59,7 +59,6 @@ func (s *AuthService) Register(ctx context.Context, request models.RegisterReque
 	return s.userRepository.Create(ctx, user)
 }
 
-
 func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (models.AuthResponse, error) {
 	user, err := s.userRepository.FindByEmail(
 		ctx,
@@ -83,11 +82,14 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 		return models.AuthResponse{}, errors.New("Invalid credentials")
 	}
 
+	sessionID := uuid.NewString()
+
 	shortLivedToken, err := s.generateToken(
 		user.ID,
 		user.Email,
 		"access",
-		15 * time.Minute,
+		sessionID,
+		15*time.Minute,
 	)
 
 	if err != nil {
@@ -98,7 +100,8 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 		user.ID,
 		user.Email,
 		"refresh",
-		7 * 24 * time.Hour,
+		sessionID,
+		7*24*time.Hour,
 	)
 
 	if err != nil {
@@ -106,33 +109,34 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 	}
 
 	err = s.redis.StoreRefreshToken(
-		ctx, 
-		user.ID, 
-		longLivedToken, 
-		7 * 24 * time.Hour,
+		ctx,
+		sessionID,
+		longLivedToken,
+		7*24*time.Hour,
 	)
 
 	if err != nil {
 		return models.AuthResponse{}, err
 	}
-	
+
 	return models.AuthResponse{
-		AccessToken: shortLivedToken,
+		AccessToken:  shortLivedToken,
 		RefreshToken: longLivedToken,
 	}, nil
 }
 
-
-func (s *AuthService) generateToken (
+func (s *AuthService) generateToken(
 	userID int,
 	email string,
 	tokenType string,
+	sessionID string,
 	duration time.Duration,
-)(string, error) {
+) (string, error) {
 	claims := auth.JWTClaims{
-		UserID: userID,
-		Email: email,
+		UserID:    userID,
+		Email:     email,
 		TokenType: tokenType,
+		SessionID: sessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(
 				time.Now().Add(duration),
@@ -155,4 +159,93 @@ func (s *AuthService) generateToken (
 	}
 
 	return tokenString, nil
+}
+
+func (s *AuthService) RefreshToken(
+	ctx context.Context,
+	refreshToken string,
+) (models.AuthResponse, error) {
+	claims := &auth.JWTClaims{}
+
+	token, err := jwt.ParseWithClaims(
+		refreshToken,
+		claims,
+		func(token *jwt.Token) (interface{}, error) {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, errors.New(
+					"Unexpected signing method",
+				)
+			}
+
+			return []byte(s.jwtSecret), nil
+		},
+	)
+
+	if err != nil || !token.Valid {
+		return models.AuthResponse{}, errors.New(
+			"Invalid refresh token",
+		)
+	}
+
+	if claims.TokenType != "refresh" {
+		return models.AuthResponse{}, errors.New("Invalid token type")
+	}
+
+	valid, err := s.redis.ValidateRefreshToken(
+		ctx,
+		claims.SessionID,
+		refreshToken,
+	)
+
+	if err != nil {
+		return models.AuthResponse{}, err
+	}
+
+	if !valid {
+		return models.AuthResponse{}, errors.New(
+			"Session expired",
+		)
+	}
+
+	sessionID := uuid.NewString()
+
+	newAccessToken, err := s.generateToken(
+		claims.UserID,
+		claims.Email,
+		"access",
+		sessionID,
+		15*time.Minute,
+	)
+
+	if err != nil {
+		return models.AuthResponse{}, err
+	}
+
+	newRefreshToken, err := s.generateToken(
+		claims.UserID,
+		claims.Email,
+		"refresh",
+		sessionID,
+		7*24*time.Hour,
+	)
+
+	if err != nil {
+		return models.AuthResponse{}, err
+	}
+
+	err = s.redis.StoreRefreshToken(
+		ctx,
+		claims.SessionID,
+		newRefreshToken,
+		7*24*time.Hour,
+	)
+
+	if err != nil {
+		return models.AuthResponse{}, err
+	}
+
+	return models.AuthResponse{
+		AccessToken:  newAccessToken,
+		RefreshToken: newRefreshToken,
+	}, nil
 }
