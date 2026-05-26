@@ -14,6 +14,8 @@ import (
 	"github.com/Nobsmoke123/go-backend-api/internals/config"
 	"github.com/Nobsmoke123/go-backend-api/internals/database"
 	"github.com/Nobsmoke123/go-backend-api/internals/handlers"
+	"github.com/Nobsmoke123/go-backend-api/internals/logger"
+	"github.com/Nobsmoke123/go-backend-api/internals/middleware"
 	"github.com/Nobsmoke123/go-backend-api/internals/repositories"
 	"github.com/Nobsmoke123/go-backend-api/internals/routes"
 	"github.com/Nobsmoke123/go-backend-api/internals/services"
@@ -21,9 +23,16 @@ import (
 )
 
 func main() {
-	router := gin.Default()
+	router := gin.New()
+
+	router.Use(
+		middleware.RequestIDMiddleware(),
+		middleware.LoggingMiddleware(),
+	)
 
 	config := config.LoadConfig()
+
+	logger.InitLogger()
 
 	db, err := database.NewPostgresConnection()
 
