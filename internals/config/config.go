@@ -15,6 +15,7 @@ type Config struct {
 	DBPassword  string
 	DBName      string
 	DatabaseURL string
+	JWTSecret   string
 }
 
 func LoadConfig() *Config {
@@ -32,5 +33,6 @@ func LoadConfig() *Config {
 		DBPassword:  os.Getenv("DB_PASSWORD"),
 		DBName:      os.Getenv("DB_NAME"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),
+		JWTSecret:   os.Getenv("JWT_SECRET"),
 	}
 }

@@ -42,15 +42,18 @@ func main() {
 
 	// Create the project repository instance.
 	projectRepository := repositories.NewPostgreProjectRepository(db)
+	authRepository := repositories.NewPostgresUserRepository(db)
 
 	// Create service instance and pass the repository instance to it.
 	projectService := services.NewProjectService(projectRepository)
-
+	authService := services.NewAuthService(authRepository, config.JWTSecret)
+	
 	// Create handler instance and pass the service instance to it.
 	projectHandler := handlers.NewProjectHandler(projectService)
+	authHandler := handlers.NewAuthHandler(authService)
 
 	// Register the routes and pass the handler instance to it as well as the router.
-	routes.RegisterRoutes(router, projectHandler)
+	routes.RegisterRoutes(router, projectHandler, authHandler)
 
 	// router.Run(config.Port)
 
