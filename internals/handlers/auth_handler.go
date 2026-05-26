@@ -55,7 +55,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	token, err := h.authService.Login(c.Request.Context(), request)
+	tokens, err := h.authService.Login(c.Request.Context(), request)
 
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{
@@ -65,7 +65,5 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"token": token,
-	})
+	c.JSON(http.StatusOK,tokens)
 }

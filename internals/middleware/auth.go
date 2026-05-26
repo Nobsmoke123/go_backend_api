@@ -12,6 +12,7 @@ import (
 )
 
 const UserIDKey = "user_id"
+const UserEmailKey = "user_email"
 
 func AuthMiddleware(config *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -64,6 +65,10 @@ func AuthMiddleware(config *config.Config) gin.HandlerFunc {
 		c.Set(
 			UserIDKey,
 			claims.UserID,
+		)
+		c.Set(
+			UserEmailKey,
+			claims.Email,
 		)
 
 		c.Next()

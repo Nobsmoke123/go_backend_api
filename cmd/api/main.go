@@ -35,6 +35,12 @@ func main() {
 	logger.InitLogger()
 
 	db, err := database.NewPostgresConnection()
+	
+	if err != nil {
+		panic(err)
+	}
+
+	client , err := database.NewRedisClient(config)
 
 	if err != nil {
 		panic(err)
@@ -43,10 +49,11 @@ func main() {
 	// Create the project repository instance.
 	projectRepository := repositories.NewPostgreProjectRepository(db)
 	authRepository := repositories.NewPostgresUserRepository(db)
+	redisRepository := repositories.NewRedisSessionRepository(client)
 
 	// Create service instance and pass the repository instance to it.
 	projectService := services.NewProjectService(projectRepository)
-	authService := services.NewAuthService(authRepository, config.JWTSecret)
+	authService := services.NewAuthService(authRepository, redisRepository, config.JWTSecret)
 	
 	// Create handler instance and pass the service instance to it.
 	projectHandler := handlers.NewProjectHandler(projectService)

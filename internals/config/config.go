@@ -8,14 +8,19 @@ import (
 )
 
 type Config struct {
-	Port        string
-	DBHost      string
-	DBPort      string
-	DBUser      string
-	DBPassword  string
-	DBName      string
-	DatabaseURL string
-	JWTSecret   string
+	Port          string
+	DBHost        string
+	DBPort        string
+	DBUser        string
+	DBPassword    string
+	DBName        string
+	DatabaseURL   string
+	JWTSecret     string
+	RedisURL      string
+	RedisPassword string
+	RedisUser     string
+	RedisAddr     string
+	RedisDB       string
 }
 
 func LoadConfig() *Config {
@@ -26,13 +31,18 @@ func LoadConfig() *Config {
 	}
 
 	return &Config{
-		Port:        os.Getenv("PORT"),
-		DBHost:      os.Getenv("DB_HOST"),
-		DBPort:      os.Getenv("DB_PORT"),
-		DBUser:      os.Getenv("DB_USER"),
-		DBPassword:  os.Getenv("DB_PASSWORD"),
-		DBName:      os.Getenv("DB_NAME"),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
-		JWTSecret:   os.Getenv("JWT_SECRET"),
+		Port:          os.Getenv("PORT"),
+		DBHost:        os.Getenv("DB_HOST"),
+		DBPort:        os.Getenv("DB_PORT"),
+		DBUser:        os.Getenv("DB_USER"),
+		DBPassword:    os.Getenv("DB_PASSWORD"),
+		DBName:        os.Getenv("DB_NAME"),
+		DatabaseURL:   os.Getenv("DATABASE_URL"),
+		JWTSecret:     os.Getenv("JWT_SECRET"),
+		RedisURL:      os.Getenv("REDIS_URL"),
+		RedisPassword: os.Getenv("REDIS_PASSWORD"),
+		RedisDB:       os.Getenv("REDIS_DB"),
+		RedisUser:     os.Getenv("REDIS_USER"),
+		RedisAddr:     os.Getenv("REDIS_ADDR"),
 	}
 }
