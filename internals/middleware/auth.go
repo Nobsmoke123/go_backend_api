@@ -62,6 +62,14 @@ func AuthMiddleware(config *config.Config) gin.HandlerFunc {
 			return
 		}
 
+		if claims.TokenType != "access" {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Invalid token",
+			})
+			c.Abort()
+			return
+		}
+
 		c.Set(
 			UserIDKey,
 			claims.UserID,

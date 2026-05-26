@@ -19,7 +19,7 @@ type SessionRepository interface {
 		token string,
 	) (bool, error)
 
-	DeleteRrefreshToken(
+	DeleteRefreshToken(
 		ctx context.Context,
 		userID int,
 	) error

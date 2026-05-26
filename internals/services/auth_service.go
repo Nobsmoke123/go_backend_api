@@ -12,15 +12,16 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+
 type AuthService struct {
 	userRepository repositories.UserRepository
-	redis *repositories.RedisSessionRepository
+	redis repositories.SessionRepository
 	jwtSecret      string
 }
 
 func NewAuthService(
 	userRepository repositories.UserRepository,
-	redis *repositories.RedisSessionRepository,
+	redis repositories.SessionRepository,
 	jwtSecret string,
 ) *AuthService {
 	return &AuthService{
@@ -59,18 +60,18 @@ func (s *AuthService) Register(ctx context.Context, request models.RegisterReque
 }
 
 
-func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (map[string]string, error) {
+func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (models.AuthResponse, error) {
 	user, err := s.userRepository.FindByEmail(
 		ctx,
 		request.Email,
 	)
 
 	if err != nil {
-		return map[string]string{}, err
+		return models.AuthResponse{}, err
 	}
 
 	if user == nil {
-		return map[string]string{}, errors.New("Invalid credentials")
+		return models.AuthResponse{}, errors.New("Invalid credentials")
 	}
 
 	err = bcrypt.CompareHashAndPassword(
@@ -79,43 +80,45 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 	)
 
 	if err != nil {
-		return map[string]string{}, errors.New("Invalid credentials")
+		return models.AuthResponse{}, errors.New("Invalid credentials")
 	}
 
 	shortLivedToken, err := s.generateToken(
 		user.ID,
 		user.Email,
+		"access",
 		15 * time.Minute,
 	)
 
 	if err != nil {
-		return map[string]string{}, err
+		return models.AuthResponse{}, err
 	}
 
 	longLivedToken, err := s.generateToken(
 		user.ID,
 		user.Email,
-		3 * time.Hour,
+		"refresh",
+		7 * 24 * time.Hour,
 	)
 
 	if err != nil {
-		return map[string]string{}, err
+		return models.AuthResponse{}, err
 	}
 
 	err = s.redis.StoreRefreshToken(
 		ctx, 
 		user.ID, 
 		longLivedToken, 
-		3 * time.Hour,
+		7 * 24 * time.Hour,
 	)
 
 	if err != nil {
-		return map[string]string{}, err
+		return models.AuthResponse{}, err
 	}
 	
-	return map[string]string{
-		"access_token": shortLivedToken,
-		"refresh_token": longLivedToken,
+	return models.AuthResponse{
+		AccessToken: shortLivedToken,
+		RefreshToken: longLivedToken,
 	}, nil
 }
 
@@ -123,11 +126,13 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 func (s *AuthService) generateToken (
 	userID int,
 	email string,
+	tokenType string,
 	duration time.Duration,
 )(string, error) {
 	claims := auth.JWTClaims{
 		UserID: userID,
 		Email: email,
+		TokenType: tokenType,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(
 				time.Now().Add(duration),

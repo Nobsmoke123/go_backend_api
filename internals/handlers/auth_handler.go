@@ -65,5 +65,5 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK,tokens)
+	c.JSON(http.StatusOK, tokens)
 }
