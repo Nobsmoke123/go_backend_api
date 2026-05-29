@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 
+	"github.com/Nobsmoke123/go-backend-api/internals/middleware"
 	"github.com/Nobsmoke123/go-backend-api/internals/models"
 	"github.com/Nobsmoke123/go-backend-api/internals/services"
 	"github.com/gin-gonic/gin"
@@ -68,6 +69,35 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, tokens)
 }
 
+func (h *AuthHandler) Logout (c *gin.Context) {
+	var request models.LogoutRequest
+
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error(),
+		})
+
+		return
+	}
+
+	accessToken, err := middleware.ExtractAuthToken(c)
+
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"error": err.Error(),
+		})
+	}
+
+	err = h.authService.Logout(
+		c.Request.Context(), 
+		accessToken, 
+		request.RefreshToken,
+	)
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Logged out successfully",
+	})
+}
 
 func(h *AuthHandler) RefreshToken(c *gin.Context){
 	var request models.RefreshTokenRequest

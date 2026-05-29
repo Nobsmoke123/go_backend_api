@@ -15,17 +15,44 @@ import (
 
 type AuthService struct {
 	userRepository repositories.UserRepository
+	tokenRepository repositories.TokenRepository
 	redis          repositories.SessionRepository
 	jwtSecret      string
 }
 
+type AuthServiceInterface interface {
+	Register(
+		ctx context.Context, 
+		r models.RegisterRequest,
+		) (models.User, error)
+
+	Login (
+		ctx context.Context, 
+		r models.LoginRequest,
+		) (models.AuthResponse, error)
+
+	generateToken(
+		userID int, 
+		email string, 
+		tokenType string, 
+		sessionID string, 
+		duration time.Duration,
+		)(string, error)
+
+	RefreshToken(ctx context.Context, refreshToken string) (models.AuthResponse, error)
+
+	Logout(ctx context.Context, accessToken string, refreshToken string) error
+}
+
 func NewAuthService(
 	userRepository repositories.UserRepository,
+	tokenRepository repositories.TokenRepository,
 	redis repositories.SessionRepository,
 	jwtSecret string,
 ) *AuthService {
 	return &AuthService{
 		userRepository: userRepository,
+		tokenRepository: tokenRepository,
 		redis:          redis,
 		jwtSecret:      jwtSecret,
 	}
@@ -89,7 +116,7 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 		user.Email,
 		"access",
 		sessionID,
-		15*time.Minute,
+		5*time.Minute,
 	)
 
 	if err != nil {
@@ -144,6 +171,7 @@ func (s *AuthService) generateToken(
 			IssuedAt: jwt.NewNumericDate(
 				time.Now(),
 			),
+			ID: uuid.NewString(),
 		},
 	}
 
@@ -248,4 +276,52 @@ func (s *AuthService) RefreshToken(
 		AccessToken:  newAccessToken,
 		RefreshToken: newRefreshToken,
 	}, nil
+}
+
+
+func (s *AuthService) Logout (ctx context.Context, accessToken string, refreshToken string) error {
+	claims := auth.JWTClaims{}
+
+	token, err := jwt.ParseWithClaims(
+		accessToken,
+		claims,
+		func(token *jwt.Token) (any, error) {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, errors.New("Unexpected signing method.")
+			}
+
+			return []byte(s.jwtSecret), nil
+		},
+	)
+
+	if err != nil || !token.Valid {
+		return errors.New("Invalid token")
+	}
+
+	if claims.TokenType != "access" {
+		return errors.New("Invalid access token")
+	}
+
+	expiration := time.Until(claims.ExpiresAt.Time)
+
+	err = s.tokenRepository.BlacklistToken(
+		ctx,
+		claims.ID,
+		expiration,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	err = s.redis.DeleteRefreshToken(
+		ctx,
+		claims.SessionID,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
 }

@@ -1,12 +1,14 @@
 package middleware
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/Nobsmoke123/go-backend-api/internals/auth"
 	"github.com/Nobsmoke123/go-backend-api/internals/config"
+	"github.com/Nobsmoke123/go-backend-api/internals/repositories"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -14,29 +16,49 @@ import (
 const UserIDKey = "user_id"
 const UserEmailKey = "user_email"
 
-func AuthMiddleware(config *config.Config) gin.HandlerFunc {
+type AuthMiddleware struct {
+	config          *config.Config
+	tokenRepository repositories.TokenRepository
+}
+
+func NewAuthMiddleware(
+	config *config.Config,
+	tokenRepository repositories.TokenRepository,
+) *AuthMiddleware {
+	return &AuthMiddleware{
+		config:          config,
+		tokenRepository: tokenRepository,
+	}
+}
+
+func ExtractAuthToken(c *gin.Context) (string, error) {
+	authHeader := c.GetHeader("Authorization")
+
+	if authHeader == "" {
+		return "", errors.New("Missing authorization header")
+	}
+
+	tokenParts := strings.Fields(authHeader)
+
+	if len(tokenParts) != 2 || tokenParts[0] != "Bearer" {
+		return "", errors.New("Invalid authorization header")
+	}
+
+	return tokenParts[1], nil
+}
+
+func (m *AuthMiddleware) Handle() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		authHeader := c.GetHeader("Authorization")
+		tokenString, err := ExtractAuthToken(c)
 
-		if authHeader == "" {
+		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Missing authorization header",
+				"error": err.Error(),
 			})
+
 			c.Abort()
 			return
 		}
-
-		tokenParts := strings.Fields(authHeader)
-
-		if len(tokenParts) != 2 || tokenParts[0] != "Bearer" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Invalid authorization header",
-			})
-			c.Abort()
-			return
-		}
-
-		tokenString := tokenParts[1]
 
 		claims := &auth.JWTClaims{}
 
@@ -50,7 +72,7 @@ func AuthMiddleware(config *config.Config) gin.HandlerFunc {
 							"Unexpected signing method",
 						)
 				}
-				return []byte(config.JWTSecret), nil
+				return []byte(m.config.JWTSecret), nil
 			})
 
 		if err != nil || !token.Valid {
@@ -66,6 +88,26 @@ func AuthMiddleware(config *config.Config) gin.HandlerFunc {
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"error": "Invalid token",
 			})
+			c.Abort()
+			return
+		}
+
+		// Check if the token is blacklisted
+		isBlacklisted, err := m.tokenRepository.IsBlacklisted(c.Request.Context(), claims.ID)
+
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Invalid token (X)",
+			})
+			c.Abort()
+			return
+		}
+
+		if isBlacklisted {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Invalid token (X)",
+			})
+
 			c.Abort()
 			return
 		}

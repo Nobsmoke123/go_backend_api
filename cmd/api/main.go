@@ -51,9 +51,16 @@ func main() {
 	authRepository := repositories.NewPostgresUserRepository(db)
 	redisRepository := repositories.NewRedisSessionRepository(client)
 
+	tokenRepository := repositories.NewRedisTokenRepository(client)
+
 	// Create service instance and pass the repository instance to it.
 	projectService := services.NewProjectService(projectRepository)
-	authService := services.NewAuthService(authRepository, redisRepository, config.JWTSecret)
+	authService := services.NewAuthService(
+		authRepository, 
+		tokenRepository, 
+		redisRepository, 
+		config.JWTSecret,
+	)
 	
 	// Create handler instance and pass the service instance to it.
 	projectHandler := handlers.NewProjectHandler(projectService)
