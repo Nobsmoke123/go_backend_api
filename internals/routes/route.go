@@ -20,7 +20,7 @@ func RegisterRoutes(
 	client, err := database.NewRedisClient(config)
 
 	if err != nil {
-		panic(err) 
+		panic(err)
 	}
 
 	tokenRepository := repositories.NewRedisTokenRepository(client)
@@ -28,20 +28,27 @@ func RegisterRoutes(
 
 	v1 := router.Group("/api/v1")
 	authorized := v1.Group("/auth")
+
 	{
 
 		authorized.POST("/login", authHandler.Login)
 		authorized.POST("/register", authHandler.Register)
 		authorized.POST("/refresh", authHandler.RefreshToken)
 
+		protectedAuth := authorized.Group("/")
+		protectedAuth.Use(authMiddleware.Handle())
+
+		{
+			protectedAuth.POST("/logout", authHandler.Logout)
+		}
+
 		protected := v1.Group("/")
 		protected.Use(authMiddleware.Handle())
+
 		{
 			protected.GET("/projects", projectHandler.GetProjects)
 			protected.GET("/projects/:id", projectHandler.GetProject)
 			protected.POST("/projects", projectHandler.CreateProject)
-			protected.POST("/logout", authHandler.Logout)
-
 
 			admin := protected.Group("/admin")
 			admin.Use(middleware.RequireRole(auth.RoleAdmin))

@@ -3,7 +3,6 @@ package repositories
 import (
 	"context"
 	"database/sql"
-	"fmt"
 
 	"github.com/Nobsmoke123/go-backend-api/internals/models"
 )
@@ -104,8 +103,6 @@ func (r *PostgresUserRepsitory) FindByEmail(ctx context.Context, email string) (
 		}
 		return nil, err
 	}
-
-	fmt.Println("The user is: ", user)
 
 	return &user, nil
 }

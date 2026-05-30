@@ -35,17 +35,27 @@ func NewAuthMiddleware(
 func ExtractAuthToken(c *gin.Context) (string, error) {
 	authHeader := c.GetHeader("Authorization")
 
-	if authHeader == "" {
+	cookieToken, err := c.Request.Cookie("access_token")
+
+	var token string
+
+	if authHeader == "" && err != nil {
 		return "", errors.New("Missing authorization header")
 	}
 
-	tokenParts := strings.Fields(authHeader)
+	if authHeader != "" {
+		tokenParts := strings.Fields(authHeader)
 
-	if len(tokenParts) != 2 || tokenParts[0] != "Bearer" {
-		return "", errors.New("Invalid authorization header")
+		if len(tokenParts) != 2 || tokenParts[0] != "Bearer" {
+			return "", errors.New("Invalid authorization header")
+		}
+
+		token = tokenParts[1]
+	} else {
+		token = cookieToken.Value
 	}
 
-	return tokenParts[1], nil
+	return token, nil
 }
 
 func (m *AuthMiddleware) Handle() gin.HandlerFunc {
@@ -78,7 +88,7 @@ func (m *AuthMiddleware) Handle() gin.HandlerFunc {
 
 		if err != nil || !token.Valid {
 			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Invalid token",
+				"error": "Invalid token (Expired)",
 			})
 
 			c.Abort()

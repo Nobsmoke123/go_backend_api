@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -67,7 +66,7 @@ func main() {
 	
 	// Create handler instance and pass the service instance to it.
 	projectHandler := handlers.NewProjectHandler(projectService)
-	authHandler := handlers.NewAuthHandler(authService)
+	authHandler := handlers.NewAuthHandler(authService, config)
 	userHandler := handlers.NewUserHandler(userService)
 
 	// Register the routes and pass the handler instance to it as well as the router.
@@ -86,7 +85,7 @@ func main() {
 
 	// start goroutine
 	go func(){
-		fmt.Printf("Server running on port %s\n", config.Port)
+		log.Printf("Server running on port %s\n", config.Port)
 
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("Server error: %v\n", err)
@@ -128,7 +127,7 @@ func gracefulShutdown(server *http.Server, db *sql.DB){
 	if err := db.Close(); err != nil {
 		log.Printf("Failed to close database: %v\n", err)
 	}
-	fmt.Println("Database closed successfully.")
+	log.Println("Database closed successfully.")
 
 	log.Println("Server exited cleanly.")
 }

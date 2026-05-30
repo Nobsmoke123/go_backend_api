@@ -21,6 +21,7 @@ type Config struct {
 	RedisUser     string
 	RedisAddr     string
 	RedisDB       string
+	AppEnv        string
 }
 
 func LoadConfig() *Config {
@@ -44,5 +45,6 @@ func LoadConfig() *Config {
 		RedisDB:       os.Getenv("REDIS_DB"),
 		RedisUser:     os.Getenv("REDIS_USER"),
 		RedisAddr:     os.Getenv("REDIS_ADDR"),
+		AppEnv:        os.Getenv("APP_ENV"),
 	}
 }
