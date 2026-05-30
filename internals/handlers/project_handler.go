@@ -103,3 +103,41 @@ func (h *ProjectHandler) CreateProject(c *gin.Context) {
 
 	c.JSON(http.StatusCreated, project)
 }
+
+
+func (h *ProjectHandler) DeleteProject(c *gin.Context) {
+	userId := c.MustGet(middleware.UserIDKey).(int)
+	params, ok := c.Params.Get("id")
+
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Bad request",
+		})
+
+		return
+	}
+
+	projectId, err := strconv.Atoi(params)
+
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid projectId",
+		})
+
+		return
+	}
+
+	result, err := h.service.DeleteProject(c.Request.Context(), userId, projectId)
+
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error(),
+		})
+
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": result,
+	})
+}

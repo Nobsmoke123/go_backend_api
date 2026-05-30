@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"github.com/Nobsmoke123/go-backend-api/internals/models"
 	"github.com/lib/pq"
@@ -22,7 +23,7 @@ func (r *PostgresProjectRepisotory) GetProject(
 	ctx context.Context,
 	userId int,
 	projectId int,
-)(models.Project, error) {
+) (models.Project, error) {
 	query := `SELECT id, name, description, tech_stack FROM projects WHERE user_id=$1 AND id=$2 ORDER BY id ASC`
 
 	var project models.Project
@@ -45,7 +46,7 @@ func (r *PostgresProjectRepisotory) GetAll(
 	ctx context.Context,
 	userId int,
 ) ([]models.Project, error) {
-	query := `SELECT id, name, description, tech_stack FROM projects WHERE user_id=$1`
+	query := `SELECT id, name, description, tech_stack FROM projects WHERE user_id=$1 AND deleted_at IS NULL`
 
 	rows, err := r.db.QueryContext(ctx, query, userId)
 
@@ -98,4 +99,26 @@ func (r *PostgresProjectRepisotory) Create(
 	}
 
 	return project, nil
+}
+
+func (r *PostgresProjectRepisotory) DeleteProject(ctx context.Context, userId, projectId int) error {
+	query := `UPDATE projects SET deleted_at = NOW() WHERE id=$1 AND user_id=$2`
+
+	result, err := r.db.ExecContext(ctx, query, projectId, userId)
+
+	if err != nil {
+		return err
+	}
+
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if n == 0 {
+		// return sql.ErrNoRows
+		return fmt.Errorf("Project with 'id' '%d' not found.", projectId)
+	}
+
+	return nil
 }

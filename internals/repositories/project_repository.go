@@ -7,9 +7,10 @@ import (
 )
 
 type ProjectRepository interface {
-	GetProject(ctx context.Context, userId int, projectId int) (models.Project, error)
+	GetProject(ctx context.Context, userId, projectId int) (models.Project, error)
 	GetAll(ctx context.Context, userId int) ([]models.Project, error)
 	Create(ctx context.Context, userId int, project models.Project) (models.Project, error)
+	DeleteProject(ctx context.Context, userId, projectId int) error
 }
 
 type InMemoryProjectRepository struct {

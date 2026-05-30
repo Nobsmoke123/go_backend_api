@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/Nobsmoke123/go-backend-api/internals/models"
 	"github.com/Nobsmoke123/go-backend-api/internals/repositories"
@@ -39,6 +40,17 @@ func (s *ProjectService) CreateProject(
 	return s.repository.Create(ctx, userId, project)
 }
 
-func (s *ProjectService) GetProject(ctx context.Context, userId int, projectId int) (models.Project, error) {
+func (s *ProjectService) GetProject(ctx context.Context, userId, projectId int) (models.Project, error) {
 	return s.repository.GetProject(ctx, userId, projectId)
+}
+
+
+func (s *ProjectService) DeleteProject(ctx context.Context, userId, projectId int) (string, error) {
+	err := s.repository.DeleteProject(ctx, userId, projectId)
+
+	if err != nil {
+		return "", err
+	}
+
+	return fmt.Sprintf("Project with id \"%d\" successfully deleted.", projectId), nil
 }

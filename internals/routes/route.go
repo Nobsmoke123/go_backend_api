@@ -49,6 +49,7 @@ func RegisterRoutes(
 			protected.GET("/projects", projectHandler.GetProjects)
 			protected.GET("/projects/:id", projectHandler.GetProject)
 			protected.POST("/projects", projectHandler.CreateProject)
+			protected.DELETE("/projects/:id", projectHandler.DeleteProject)
 
 			admin := protected.Group("/admin")
 			admin.Use(middleware.RequireRole(auth.RoleAdmin))
