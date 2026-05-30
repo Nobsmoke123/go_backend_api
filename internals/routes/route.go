@@ -38,6 +38,7 @@ func RegisterRoutes(
 		protected.Use(authMiddleware.Handle())
 		{
 			protected.GET("/projects", projectHandler.GetProjects)
+			protected.GET("/projects/:id", projectHandler.GetProject)
 			protected.POST("/projects", projectHandler.CreateProject)
 			protected.POST("/logout", authHandler.Logout)
 

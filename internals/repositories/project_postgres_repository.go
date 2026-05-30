@@ -18,6 +18,29 @@ func NewPostgreProjectRepository(db *sql.DB) *PostgresProjectRepisotory {
 	}
 }
 
+func (r *PostgresProjectRepisotory) GetProject(
+	ctx context.Context,
+	userId int,
+	projectId int,
+)(models.Project, error) {
+	query := `SELECT id, name, description, tech_stack FROM projects WHERE user_id=$1 AND id=$2 ORDER BY id ASC`
+
+	var project models.Project
+
+	err := r.db.QueryRowContext(ctx, query, userId, projectId).Scan(
+		&project.ID,
+		&project.Name,
+		&project.Description,
+		pq.Array(&project.TechStack),
+	)
+
+	if err != nil {
+		return models.Project{}, err
+	}
+
+	return project, nil
+}
+
 func (r *PostgresProjectRepisotory) GetAll(
 	ctx context.Context,
 	userId int,

@@ -70,14 +70,10 @@ func (s *AuthService) Register(ctx context.Context, request models.RegisterReque
 		return models.User{}, errors.New("User already exists.")
 	}
 
-	fmt.Println("The user details are: ", request)
-
 	hashedPassword, err := bcrypt.GenerateFromPassword(
 		[]byte(request.Password),
 		bcrypt.DefaultCost,
 	)
-
-	fmt.Println("The hashed password is: ", string(hashedPassword))
 
 	if err != nil {
 		return models.User{}, err
@@ -106,16 +102,12 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 		return models.AuthResponse{}, errors.New("Invalid credentials - User not found.")
 	}
 
-	fmt.Println("the request is: ", request)
-	fmt.Println("The found user is: ", user)
-
 	err = bcrypt.CompareHashAndPassword(
 		[]byte(user.Password),
 		[]byte(request.Password),
 	)
 
 	if err != nil {
-		fmt.Println("The error is: ", err.Error())
 		return models.AuthResponse{}, errors.New("Invalid email or password")
 	}
 

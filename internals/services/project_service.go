@@ -17,7 +17,7 @@ func NewProjectService(repository repositories.ProjectRepository) *ProjectServic
 	}
 }
 
-func (s *ProjectService) GetProjects(
+func (s *ProjectService) ListProjects(
 	ctx context.Context,
 	userId int,
 ) ([]models.Project, error) {
@@ -37,4 +37,8 @@ func (s *ProjectService) CreateProject(
 	}
 
 	return s.repository.Create(ctx, userId, project)
+}
+
+func (s *ProjectService) GetProject(ctx context.Context, userId int, projectId int) (models.Project, error) {
+	return s.repository.GetProject(ctx, userId, projectId)
 }
