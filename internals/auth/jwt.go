@@ -7,5 +7,6 @@ type JWTClaims struct {
 	Email     string `json:"email"`
 	TokenType string `json:"token_type"`
 	SessionID string `json:"session_id"`
+	Role      string `json:"role"`
 	jwt.RegisteredClaims
 }

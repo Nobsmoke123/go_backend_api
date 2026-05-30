@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"github.com/Nobsmoke123/go-backend-api/internals/auth"
 	"github.com/Nobsmoke123/go-backend-api/internals/config"
 	"github.com/Nobsmoke123/go-backend-api/internals/database"
 	"github.com/Nobsmoke123/go-backend-api/internals/handlers"
@@ -13,6 +14,7 @@ func RegisterRoutes(
 	router *gin.Engine,
 	projectHandler *handlers.ProjectHandler,
 	authHandler *handlers.AuthHandler,
+	userHandler *handlers.UserHandler,
 	config *config.Config,
 ) {
 	client, err := database.NewRedisClient(config)
@@ -25,12 +27,12 @@ func RegisterRoutes(
 	authMiddleware := middleware.NewAuthMiddleware(config, tokenRepository)
 
 	v1 := router.Group("/api/v1")
-	auth := v1.Group("/auth")
+	authorized := v1.Group("/auth")
 	{
 
-		auth.POST("/login", authHandler.Login)
-		auth.POST("/register", authHandler.Register)
-		auth.POST("/refresh", authHandler.RefreshToken)
+		authorized.POST("/login", authHandler.Login)
+		authorized.POST("/register", authHandler.Register)
+		authorized.POST("/refresh", authHandler.RefreshToken)
 
 		protected := v1.Group("/")
 		protected.Use(authMiddleware.Handle())
@@ -38,6 +40,15 @@ func RegisterRoutes(
 			protected.GET("/projects", projectHandler.GetProjects)
 			protected.POST("/projects", projectHandler.CreateProject)
 			protected.POST("/logout", authHandler.Logout)
+
+
+			admin := protected.Group("/admin")
+			admin.Use(middleware.RequireRole(auth.RoleAdmin))
+
+			{
+				admin.GET("/users", userHandler.ListUsers)
+				admin.GET("/users/:id", userHandler.GetUser)
+			}
 		}
 
 		router.GET("/health", handlers.HealthCheck)

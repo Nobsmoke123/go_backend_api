@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/Nobsmoke123/go-backend-api/internals/auth"
@@ -14,30 +15,30 @@ import (
 )
 
 type AuthService struct {
-	userRepository repositories.UserRepository
+	userRepository  repositories.UserRepository
 	tokenRepository repositories.TokenRepository
-	redis          repositories.SessionRepository
-	jwtSecret      string
+	redis           repositories.SessionRepository
+	jwtSecret       string
 }
 
 type AuthServiceInterface interface {
 	Register(
-		ctx context.Context, 
+		ctx context.Context,
 		r models.RegisterRequest,
-		) (models.User, error)
+	) (models.User, error)
 
-	Login (
-		ctx context.Context, 
+	Login(
+		ctx context.Context,
 		r models.LoginRequest,
-		) (models.AuthResponse, error)
+	) (models.AuthResponse, error)
 
 	generateToken(
-		userID int, 
-		email string, 
-		tokenType string, 
-		sessionID string, 
+		userID int,
+		email string,
+		tokenType string,
+		sessionID string,
 		duration time.Duration,
-		)(string, error)
+	) (string, error)
 
 	RefreshToken(ctx context.Context, refreshToken string) (models.AuthResponse, error)
 
@@ -51,10 +52,10 @@ func NewAuthService(
 	jwtSecret string,
 ) *AuthService {
 	return &AuthService{
-		userRepository: userRepository,
+		userRepository:  userRepository,
 		tokenRepository: tokenRepository,
-		redis:          redis,
-		jwtSecret:      jwtSecret,
+		redis:           redis,
+		jwtSecret:       jwtSecret,
 	}
 }
 
@@ -69,10 +70,14 @@ func (s *AuthService) Register(ctx context.Context, request models.RegisterReque
 		return models.User{}, errors.New("User already exists.")
 	}
 
+	fmt.Println("The user details are: ", request)
+
 	hashedPassword, err := bcrypt.GenerateFromPassword(
 		[]byte(request.Password),
 		bcrypt.DefaultCost,
 	)
+
+	fmt.Println("The hashed password is: ", string(hashedPassword))
 
 	if err != nil {
 		return models.User{}, err
@@ -81,6 +86,7 @@ func (s *AuthService) Register(ctx context.Context, request models.RegisterReque
 	user := models.User{
 		Email:    request.Email,
 		Password: string(hashedPassword),
+		Role: request.Role,
 	}
 
 	return s.userRepository.Create(ctx, user)
@@ -97,8 +103,11 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 	}
 
 	if user == nil {
-		return models.AuthResponse{}, errors.New("Invalid credentials")
+		return models.AuthResponse{}, errors.New("Invalid credentials - User not found.")
 	}
+
+	fmt.Println("the request is: ", request)
+	fmt.Println("The found user is: ", user)
 
 	err = bcrypt.CompareHashAndPassword(
 		[]byte(user.Password),
@@ -106,7 +115,8 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 	)
 
 	if err != nil {
-		return models.AuthResponse{}, errors.New("Invalid credentials")
+		fmt.Println("The error is: ", err.Error())
+		return models.AuthResponse{}, errors.New("Invalid email or password")
 	}
 
 	sessionID := uuid.NewString()
@@ -116,6 +126,7 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 		user.Email,
 		"access",
 		sessionID,
+		user.Role,
 		5*time.Minute,
 	)
 
@@ -128,6 +139,7 @@ func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (m
 		user.Email,
 		"refresh",
 		sessionID,
+		user.Role,
 		7*24*time.Hour,
 	)
 
@@ -157,6 +169,7 @@ func (s *AuthService) generateToken(
 	email string,
 	tokenType string,
 	sessionID string,
+	role string,
 	duration time.Duration,
 ) (string, error) {
 	claims := auth.JWTClaims{
@@ -164,6 +177,7 @@ func (s *AuthService) generateToken(
 		Email:     email,
 		TokenType: tokenType,
 		SessionID: sessionID,
+		Role:      role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(
 				time.Now().Add(duration),
@@ -242,6 +256,7 @@ func (s *AuthService) RefreshToken(
 		claims.Email,
 		"access",
 		sessionID,
+		claims.Role,
 		15*time.Minute,
 	)
 
@@ -254,6 +269,7 @@ func (s *AuthService) RefreshToken(
 		claims.Email,
 		"refresh",
 		sessionID,
+		claims.Role,
 		7*24*time.Hour,
 	)
 
@@ -278,8 +294,7 @@ func (s *AuthService) RefreshToken(
 	}, nil
 }
 
-
-func (s *AuthService) Logout (ctx context.Context, accessToken string, refreshToken string) error {
+func (s *AuthService) Logout(ctx context.Context, accessToken string, refreshToken string) error {
 	claims := auth.JWTClaims{}
 
 	token, err := jwt.ParseWithClaims(

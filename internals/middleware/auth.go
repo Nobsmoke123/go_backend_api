@@ -15,6 +15,7 @@ import (
 
 const UserIDKey = "user_id"
 const UserEmailKey = "user_email"
+const UserRoleKey = "user_role"
 
 type AuthMiddleware struct {
 	config          *config.Config
@@ -86,7 +87,7 @@ func (m *AuthMiddleware) Handle() gin.HandlerFunc {
 
 		if claims.TokenType != "access" {
 			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Invalid token",
+				"error": "Invalid token type",
 			})
 			c.Abort()
 			return
@@ -120,6 +121,8 @@ func (m *AuthMiddleware) Handle() gin.HandlerFunc {
 			UserEmailKey,
 			claims.Email,
 		)
+
+		c.Set(UserRoleKey, claims.Role)
 
 		c.Next()
 	}
