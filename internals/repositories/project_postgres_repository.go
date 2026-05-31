@@ -46,7 +46,7 @@ func (r *PostgresProjectRepisotory) GetAll(
 	ctx context.Context,
 	userId int,
 ) ([]models.Project, error) {
-	query := `SELECT id, name, description, tech_stack FROM projects WHERE user_id=$1 AND deleted_at IS NULL`
+	query := `SELECT id, name, description, tech_stack, user_id FROM projects WHERE user_id=$1 AND deleted_at IS NULL`
 
 	rows, err := r.db.QueryContext(ctx, query, userId)
 
@@ -66,6 +66,7 @@ func (r *PostgresProjectRepisotory) GetAll(
 			&project.Name,
 			&project.Description,
 			pq.Array(&project.TechStack),
+			&project.UserId,
 		)
 
 		if err != nil {
@@ -93,6 +94,72 @@ func (r *PostgresProjectRepisotory) Create(
 		pq.Array(project.TechStack),
 		userId,
 	).Scan(&project.ID)
+
+	if err != nil {
+		return models.Project{}, err
+	}
+
+	return project, nil
+}
+
+func (r *PostgresProjectRepisotory) UpdateProject(ctx context.Context, userId, projectId int, request models.UpdateProjectRequest) (models.Project, error) {
+	query := `UPDATE projects 
+	SET 
+	name = COALESCE($1, name),
+	description = COALESCE($2, description),
+	tech_stack = COALESCE($3, tech_stack) 
+	wHERE id=$4 AND user_id=$5 AND deleted_at IS NULL`
+
+	var project models.Project
+
+	var name, description interface{}
+	var techStack interface{}
+
+	if request.Name != nil {
+		name = *request.Name
+	}
+
+	if request.Description != nil {
+		description = *request.Description
+	}
+
+	if request.TechStack != nil {
+		techStack = pq.Array(*request.TechStack)
+	}
+
+	result, err := r.db.ExecContext(
+		ctx,
+		query,
+		name,
+		description,
+		techStack,
+		projectId,
+		userId,
+	)
+
+	if err != nil {
+		return models.Project{}, err
+	}
+
+	n, err := result.RowsAffected()
+
+	if err != nil {
+		return models.Project{}, err
+	}
+
+	if n == 0 {
+		return models.Project{}, fmt.Errorf("Project with 'id' '%d' not found.", projectId)
+	}
+
+	query = `SELECT id, name, description, tech_stack, user_id FROM projects WHERE id=$1 AND deleted_at IS NULL`
+
+	err = r.db.QueryRowContext(ctx, query, projectId).Scan(
+		&project.ID,
+		&project.Name,
+		&project.Description,
+		pq.Array(&project.TechStack),
+		&project.UserId,
+	)
 
 	if err != nil {
 		return models.Project{}, err

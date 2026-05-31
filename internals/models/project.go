@@ -13,3 +13,9 @@ type CreateProjectRequest struct {
 	Description string   `json:"description" binding:"required"`
 	TechStack   []string `json:"tech_stack" binding:"required"`
 }
+
+type UpdateProjectRequest struct {
+	Name        *string   `json:"name"`
+	Description *string   `json:"description"`
+	TechStack   *[]string `json:"tech_stack"`
+}

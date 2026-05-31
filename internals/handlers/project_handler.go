@@ -104,6 +104,48 @@ func (h *ProjectHandler) CreateProject(c *gin.Context) {
 	c.JSON(http.StatusCreated, project)
 }
 
+func (h *ProjectHandler) UpdateProject(c *gin.Context) {
+	userId := c.MustGet(middleware.UserIDKey).(int)
+	params, ok := c.Params.Get("id")
+
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Bad request",
+		})
+
+		return
+	}
+
+	projectId, err := strconv.Atoi(params)
+
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid projectId",
+		})
+
+		return
+	}
+
+	var request models.UpdateProjectRequest
+
+	if err = c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	project, err := h.service.UpdateProject(c.Request.Context(), userId, projectId, request)
+
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusAccepted, project)
+}
 
 func (h *ProjectHandler) DeleteProject(c *gin.Context) {
 	userId := c.MustGet(middleware.UserIDKey).(int)

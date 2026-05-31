@@ -44,7 +44,6 @@ func (s *ProjectService) GetProject(ctx context.Context, userId, projectId int) 
 	return s.repository.GetProject(ctx, userId, projectId)
 }
 
-
 func (s *ProjectService) DeleteProject(ctx context.Context, userId, projectId int) (string, error) {
 	err := s.repository.DeleteProject(ctx, userId, projectId)
 
@@ -53,4 +52,14 @@ func (s *ProjectService) DeleteProject(ctx context.Context, userId, projectId in
 	}
 
 	return fmt.Sprintf("Project with id \"%d\" successfully deleted.", projectId), nil
+}
+
+func (s *ProjectService) UpdateProject(ctx context.Context, userId, projectId int, request models.UpdateProjectRequest) (models.Project, error) {
+	project, err := s.repository.UpdateProject(ctx, userId, projectId, request)
+
+	if err != nil {
+		return models.Project{}, nil
+	}
+
+	return project, nil
 }

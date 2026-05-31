@@ -11,6 +11,7 @@ type ProjectRepository interface {
 	GetAll(ctx context.Context, userId int) ([]models.Project, error)
 	Create(ctx context.Context, userId int, project models.Project) (models.Project, error)
 	DeleteProject(ctx context.Context, userId, projectId int) error
+	UpdateProject(ctx context.Context, userId, projectId int, request models.UpdateProjectRequest) (models.Project, error)
 }
 
 type InMemoryProjectRepository struct {
