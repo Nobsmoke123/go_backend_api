@@ -2,9 +2,15 @@ package queues
 
 import "log"
 
+const (
+	MaxRetries = 3
+)
+
 type Job struct {
-	Type    string                 `json:"type"`
-	Payload map[string]interface{} `json:"payload"`
+	JobId      string                 `json:"job_id"`
+	Type       string                 `json:"type"`
+	Payload    map[string]interface{} `json:"payload"`
+	RetryCount int                    `json:"retry_count"`
 }
 
 var JobQueue = make(chan Job, 100)

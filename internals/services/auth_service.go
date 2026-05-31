@@ -3,10 +3,10 @@ package services
 import (
 	"context"
 	"errors"
-	"log"
 	"time"
 
 	"github.com/Nobsmoke123/go-backend-api/internals/auth"
+	"github.com/Nobsmoke123/go-backend-api/internals/events"
 	"github.com/Nobsmoke123/go-backend-api/internals/models"
 	"github.com/Nobsmoke123/go-backend-api/internals/queues"
 	"github.com/Nobsmoke123/go-backend-api/internals/repositories"
@@ -21,6 +21,7 @@ type AuthService struct {
 	redis           repositories.SessionRepository
 	jwtSecret       string
 	queue           queues.RedisQueueInterface
+	eventBus        events.EventBusInterface
 }
 
 type AuthServiceInterface interface {
@@ -52,6 +53,7 @@ func NewAuthService(
 	tokenRepository repositories.TokenRepository,
 	redis repositories.SessionRepository,
 	queue queues.RedisQueueInterface,
+	eventBus events.EventBusInterface,
 	jwtSecret string,
 ) *AuthService {
 	return &AuthService{
@@ -60,6 +62,7 @@ func NewAuthService(
 		redis:           redis,
 		jwtSecret:       jwtSecret,
 		queue:           queue,
+		eventBus:        eventBus,
 	}
 }
 
@@ -89,19 +92,34 @@ func (s *AuthService) Register(ctx context.Context, request models.RegisterReque
 		Role:     request.Role,
 	}
 
-	// Send the job to the queue.
-	err = s.queue.Publish(ctx, queues.Job{
-		Type: "welcome_email",
-		Payload: map[string]interface{} {
-			"email": request.Email,
-		},
-	})
-	
+	created, err := s.userRepository.Create(ctx, user)
+
 	if err != nil {
-		log.Printf("The error is: %v", err)
+		return models.User{}, err
 	}
 
-	return s.userRepository.Create(ctx, user)
+	// Publish the event to the event bus.
+	go s.eventBus.Publish(events.Event{
+		Type: "user_registered",
+		Payload: map[string]interface{}{
+			"user_id": created.ID,
+			"email":   created.Email,
+		},
+	})
+
+	// Send the job to the queue.
+	// err = s.queue.Publish(ctx, queues.Job{
+	// 	Type: "welcome_email",
+	// 	Payload: map[string]interface{}{
+	// 		"email": request.Email,
+	// 	},
+	// })
+
+	// if err != nil {
+	// 	log.Printf("The error is: %v", err)
+	// }
+	return created, nil
+
 }
 
 func (s *AuthService) Login(ctx context.Context, request models.LoginRequest) (models.AuthResponse, error) {

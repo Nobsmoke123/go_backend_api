@@ -2,6 +2,7 @@ package queues
 
 import (
 	"context"
+	"fmt"
 	"log"
 )
 
@@ -23,22 +24,48 @@ func (w *Worker) Start(ctx context.Context) {
 			job, err := w.queue.Consume(ctx)
 
 			if err != nil {
-				log.Println("consume error:", err)
+				log.Println("JOB_QUEUE: consume error:", err)
 				continue
 			}
 
-			w.handle(job)
+			err = w.handle(job)
+
+			if err != nil {
+				w.handleFailure(ctx, job, err)
+			}
 		}
 	}()
 }
 
-func (w *Worker) handle(job *Job) {
+func (w *Worker) handleFailure(ctx context.Context, job *Job, err error) {
+	log.Printf("JOB_QUEUE: Job failed: %v", err)
+
+	// Increment the retry count
+	job.RetryCount++
+
+	if job.RetryCount > MaxRetries {
+		log.Printf("JOB_QUEUE: Sending job to DLQ.")
+
+		_ = w.queue.PublishToDeadLetterQueue(ctx, *job)
+		return
+	}
+
+	// Queue the job again for retry.
+	_ = w.queue.Publish(
+		ctx,
+		*job,
+	)
+}
+
+func (w *Worker) handle(job *Job) error {
 	switch job.Type {
 	case "welcome_email":
 		email := job.Payload["email"]
 
-		log.Printf("Sending welcome email to %v", email)
+		log.Printf("JOB_QUEUE: Sending welcome email to %v", email)
+		return nil
 	default:
-		log.Printf("Unknown job type: %s", job.Type)
+		log.Printf("JOB_QUEUE: Unknown job type: %s", job.Type)
+		return fmt.Errorf("JOB_QUEUE: unknown job type: %s", job.Type)
 	}
 }

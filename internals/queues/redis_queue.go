@@ -10,6 +10,7 @@ import (
 type RedisQueueInterface interface {
 	Publish(ctx context.Context, job Job) error
 	Consume(ctx context.Context) (*Job, error)
+	PublishToDeadLetterQueue(ctx context.Context, job Job) error
 }
 
 type RedisQueue struct {
@@ -50,4 +51,18 @@ func (rq *RedisQueue) Consume(ctx context.Context) (*Job, error) {
 	}
 
 	return &job, nil
+}
+
+func (rq *RedisQueue) PublishToDeadLetterQueue(ctx context.Context, job Job) error {
+	payload, err := json.Marshal(job)
+
+	if err != nil {
+		return err
+	}
+
+	return rq.client.LPush(
+		ctx,
+		"dead_letter_queue",
+		payload,
+	).Err()
 }

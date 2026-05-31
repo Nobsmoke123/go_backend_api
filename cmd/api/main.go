@@ -12,6 +12,7 @@ import (
 
 	"github.com/Nobsmoke123/go-backend-api/internals/config"
 	"github.com/Nobsmoke123/go-backend-api/internals/database"
+	"github.com/Nobsmoke123/go-backend-api/internals/events"
 	"github.com/Nobsmoke123/go-backend-api/internals/handlers"
 	"github.com/Nobsmoke123/go-backend-api/internals/logger"
 	"github.com/Nobsmoke123/go-backend-api/internals/middleware"
@@ -46,6 +47,12 @@ func main() {
 		panic(err)
 	}
 
+	// Event Bus
+	bus := events.NewEventBus()
+	bus.Subscribe("user_registered", events.WelcomeEmailHandler)
+	bus.Subscribe("user_registered", events.AuditHandler)
+	bus.Subscribe("user_registered", events.AnalyticsHandler)
+
 	// Create the project repository instance.
 	redisQueue := queues.NewRedisQueue(client)
 	worker := queues.NewWorker(redisQueue)
@@ -67,6 +74,7 @@ func main() {
 		tokenRepository,
 		redisRepository,
 		redisQueue,
+		bus,
 		config.JWTSecret,
 	)
 
