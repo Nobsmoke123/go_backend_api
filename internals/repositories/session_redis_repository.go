@@ -26,6 +26,7 @@ func (r *RedisSessionRepository) StoreRefreshToken(
 ) error {
 	key := fmt.Sprintf("refresh_token:%s", sessionID)
 
+	// r.client.HSet
 	return r.client.Set(
 		ctx,
 		key,

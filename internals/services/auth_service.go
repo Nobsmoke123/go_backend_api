@@ -3,10 +3,12 @@ package services
 import (
 	"context"
 	"errors"
+	"log"
 	"time"
 
 	"github.com/Nobsmoke123/go-backend-api/internals/auth"
 	"github.com/Nobsmoke123/go-backend-api/internals/models"
+	"github.com/Nobsmoke123/go-backend-api/internals/queues"
 	"github.com/Nobsmoke123/go-backend-api/internals/repositories"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -18,6 +20,7 @@ type AuthService struct {
 	tokenRepository repositories.TokenRepository
 	redis           repositories.SessionRepository
 	jwtSecret       string
+	queue           queues.RedisQueueInterface
 }
 
 type AuthServiceInterface interface {
@@ -48,6 +51,7 @@ func NewAuthService(
 	userRepository repositories.UserRepository,
 	tokenRepository repositories.TokenRepository,
 	redis repositories.SessionRepository,
+	queue queues.RedisQueueInterface,
 	jwtSecret string,
 ) *AuthService {
 	return &AuthService{
@@ -55,6 +59,7 @@ func NewAuthService(
 		tokenRepository: tokenRepository,
 		redis:           redis,
 		jwtSecret:       jwtSecret,
+		queue:           queue,
 	}
 }
 
@@ -81,7 +86,19 @@ func (s *AuthService) Register(ctx context.Context, request models.RegisterReque
 	user := models.User{
 		Email:    request.Email,
 		Password: string(hashedPassword),
-		Role: request.Role,
+		Role:     request.Role,
+	}
+
+	// Send the job to the queue.
+	err = s.queue.Publish(ctx, queues.Job{
+		Type: "welcome_email",
+		Payload: map[string]interface{} {
+			"email": request.Email,
+		},
+	})
+	
+	if err != nil {
+		log.Printf("The error is: %v", err)
 	}
 
 	return s.userRepository.Create(ctx, user)
