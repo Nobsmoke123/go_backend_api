@@ -3,8 +3,10 @@ package repositories
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 
 	"github.com/Nobsmoke123/go-backend-api/internals/models"
+	"github.com/google/uuid"
 )
 
 type PostgresUserRepsitory struct {
@@ -18,13 +20,36 @@ func NewPostgresUserRepository(db *sql.DB) *PostgresUserRepsitory {
 }
 
 func (r *PostgresUserRepsitory) Create(ctx context.Context, user models.User) (models.User, error) {
-	query := `INSERT INTO users (email, password, role) VALUES ($1,$2, $3) RETURNING id`
+	const eventTypeUserRegistered = "user_registered"
 
-	err := r.db.QueryRowContext(ctx, query, user.Email, user.Password, user.Role).Scan(
-		&user.ID,
-	)
-
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
+		return models.User{}, err
+	}
+	defer tx.Rollback()
+
+	const insertUser = `INSERT INTO users (email, password, role) VALUES ($1, $2, $3) RETURNING id`
+	if err := tx.QueryRowContext(ctx, insertUser, user.Email, user.Password, user.Role).Scan(&user.ID); err != nil {
+		return models.User{}, err
+	}
+
+	payload, err := json.Marshal(struct {
+		UserId int    `json:"user_id"`
+		Email  string `json:"email"`
+	}{
+		UserId: user.ID,
+		Email:  user.Email,
+	})
+	if err != nil {
+		return models.User{}, err
+	}
+
+	const insertOutbox = `INSERT INTO outbox_events (id, event_type, payload) VALUES ($1, $2, $3)`
+	if _, err := tx.ExecContext(ctx, insertOutbox, uuid.NewString(), eventTypeUserRegistered, payload); err != nil {
+		return models.User{}, err
+	}
+
+	if err := tx.Commit(); err != nil {
 		return models.User{}, err
 	}
 
@@ -58,6 +83,10 @@ func (r *PostgresUserRepsitory) ListUsers(ctx context.Context) ([]models.User, e
 		}
 
 		users = append(users, user)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return users, nil

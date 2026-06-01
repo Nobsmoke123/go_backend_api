@@ -16,6 +16,7 @@ import (
 	"github.com/Nobsmoke123/go-backend-api/internals/handlers"
 	"github.com/Nobsmoke123/go-backend-api/internals/logger"
 	"github.com/Nobsmoke123/go-backend-api/internals/middleware"
+	"github.com/Nobsmoke123/go-backend-api/internals/outbox"
 	"github.com/Nobsmoke123/go-backend-api/internals/queues"
 	"github.com/Nobsmoke123/go-backend-api/internals/repositories"
 	"github.com/Nobsmoke123/go-backend-api/internals/routes"
@@ -61,10 +62,18 @@ func main() {
 	projectRepository := repositories.NewPostgreProjectRepository(db)
 	authRepository := repositories.NewPostgresUserRepository(db)
 	redisRepository := repositories.NewRedisSessionRepository(client)
+	outboxRepository := repositories.NewOutboxPostgresRepository(db)
 
 	userRepository := repositories.NewPostgresUserRepository(db)
 
 	tokenRepository := repositories.NewRedisTokenRepository(client)
+
+	// Create a context with a cancel method.
+	ctx, cancel := context.WithCancel(context.Background())
+	outboxWorker := outbox.NewOutboxWorker(bus, *outboxRepository)
+	outboxWorker.Start(ctx)
+
+	defer cancel()
 
 	// Create service instance and pass the repository instance to it.
 	projectService := services.NewProjectService(projectRepository)

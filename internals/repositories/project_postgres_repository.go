@@ -76,6 +76,10 @@ func (r *PostgresProjectRepisotory) GetAll(
 		projects = append(projects, project)
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
 	return projects, nil
 }
 

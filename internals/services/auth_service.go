@@ -99,13 +99,13 @@ func (s *AuthService) Register(ctx context.Context, request models.RegisterReque
 	}
 
 	// Publish the event to the event bus.
-	go s.eventBus.Publish(events.Event{
-		Type: "user_registered",
-		Payload: map[string]interface{}{
-			"user_id": created.ID,
-			"email":   created.Email,
-		},
-	})
+	// go s.eventBus.Publish(events.Event{
+	// 	Type: "user_registered",
+	// 	Payload: map[string]interface{}{
+	// 		"user_id": created.ID,
+	// 		"email":   created.Email,
+	// 	},
+	// })
 
 	// Send the job to the queue.
 	// err = s.queue.Publish(ctx, queues.Job{
