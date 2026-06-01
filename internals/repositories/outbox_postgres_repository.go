@@ -26,8 +26,6 @@ func (o *OutboxPostgresRepository) MarkProcessed(ctx context.Context, id string)
 		return err
 	}
 
-	// Store processed event ids in a redis set.
-
 	return nil
 }
 
